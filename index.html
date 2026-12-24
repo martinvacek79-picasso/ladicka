@@ -337,9 +337,32 @@ function replay() {
   for (const b of tape) { d.set(b, o); o += b.length; } for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < n; i++) d[i] *= Math.min(.9 / m, 12);
   playing = ac.createBufferSource(); playing.buffer = buf; playing.connect(ac.destination); playing.start();
 }
-const TTS = window.speechSynthesis, voice = () => TTS && TTS.getVoices().find(v => /^cs/i.test(v.lang));
-function say(t) { TTS.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = voice(); u.lang = 'cs-CZ'; u.rate = .75; TTS.speak(u); }
-if (TTS) TTS.onvoiceschanged = () => { const b = $('#vzor'); if (b) b.hidden = !voice(); };
+// Vzor čte český hlas zařízení. Zkusí všechny české hlasy, nejdřív ty uložené v zařízení. Jiným jazykem Ř nečte.
+const TTS = window.speechSynthesis, isCs = v => /^(cs|ces|cze)([-_]|$)/i.test(v.lang);
+if (TTS) TTS.getVoices(); // prohlížeč začne hlasy načítat už teď
+let sayId = 0, sayEnd = null;
+function hush() { sayId++; if (TTS) TTS.cancel(); if (sayEnd) { sayEnd(); sayEnd = null; } }
+function say(t, onEnd, onFail) {
+  const busy = TTS && (TTS.speaking || TTS.pending); hush();
+  const id = sayId, all = TTS ? TTS.getVoices() : [], cs = all.filter(isCs).sort((a, b) => b.localService - a.localService);
+  // prázdný seznam neznamená, že hlas chybí (některé mobily ho nehlásí), tak se zkusí aspoň podle jazyka
+  const queue = cs.length ? cs : TTS && !all.length ? [null] : [];
+  if (!queue.length) return onFail('hlas');
+  sayEnd = onEnd;
+  const attempt = () => {
+    if (id !== sayId) return;
+    if (!queue.length) { hush(); return onFail('ticho'); }
+    const v = queue.shift(), u = say.u = new SpeechSynthesisUtterance(t); let over = false; // say.u: Chrome jinak hlášku smaže z paměti a události nepřijdou
+    const bad = () => { if (over || id !== sayId) return; over = true; clearTimeout(timer); TTS.cancel(); setTimeout(attempt, 120); };
+    const timer = setTimeout(bad, 4000);
+    if (v) u.voice = v; u.lang = v ? v.lang.replace('_', '-') : 'cs-CZ'; u.rate = .75;
+    u.onstart = () => clearTimeout(timer); u.onerror = bad;
+    u.onend = () => { if (over || id !== sayId) return; over = true; clearTimeout(timer); sayEnd = null; onEnd(); };
+    TTS.resume(); TTS.speak(u);
+  };
+  // hned po cancel() Chrome novou hlášku někdy zahodí; jinak se mluví rovnou, protože iOS to chce přímo po ťuknutí
+  if (busy) setTimeout(attempt, 120); else attempt();
+}
 
 // ---------- obrazovky ----------
 const V = {
@@ -424,12 +447,12 @@ function lesson(l) {
 <div class="scope"><svg viewBox="0 0 266 266" aria-hidden="true">${sky(24, 5, 266, 266)}<circle cx="133" cy="390" r="170" fill="${PI}"/><ellipse cx="80" cy="244" rx="15" ry="5" fill="${CO}"/><ellipse cx="196" cy="250" rx="11" ry="4" fill="${CO}"/><text x="133" y="226" text-anchor="middle" font-family="Bagel Fat One,sans-serif" font-size="150" fill="${CR}" stroke="${INK}" stroke-width="9" paint-order="stroke">R</text><g id="fly"><g transform="translate(88 50) scale(.75)">${hacekIn('oh')}</g></g></svg></div>
 <div class="scale" aria-hidden="true"><svg viewBox="0 0 342 24" preserveAspectRatio="none">${Array.from({ length: 19 }, (_, j) => j + 1).map(j => `<rect x="${j * 17.1 - 1.5}" y="${j % 5 ? 8 : 0}" width="3" height="${j % 5 ? 16 : 24}" rx="1.5" fill="${j > 7 && j < 13 ? CO : CR}"/>`).join('')}</svg><i class="needle" id="n1" style="left:50%;opacity:0"></i><i class="needle" id="n2" style="left:86%;opacity:0"></i><span style="left:14%">R</span><span style="left:50%;color:var(--co)">Ř</span><span style="left:86%">Ž</span></div>
 ${it.hold ? '<div class="hold" aria-hidden="true"><i id="pruh"></i></div>' : ''}<div class="msg" aria-live="polite"><p class="d" id="head">Háček krouží a čeká</p><p id="tip">Ťukni na mikrofon a řekni to nahlas.</p></div><div class="grow"></div>
-<div class="row"><button class="pill" id="vzor" ${voice() && !it.hold ? '' : 'hidden'}>Poslechnout vzor</button><button class="pill" id="moje" hidden>Pustit sebe</button></div>
+<div class="row"><button class="pill" id="vzor" ${it.hold ? 'hidden' : ''}>Poslechnout vzor</button><button class="pill" id="moje" hidden>Pustit sebe</button></div>
 <button class="big" id="mic">${mic}<span>Mluvit</span></button><button class="link" id="dal">Přeskočit</button>`;
     const pos = (x, y, rot) => { $('#fly').style.transform = `translate(${x}px,${y}px) rotate(${rot}deg)`; $('#fly').style.transformOrigin = '133px 84px'; }, needle = (id, x, o) => { const e = $(id); e.style.opacity = o; if (x !== null) e.style.left = x + '%'; };
     pos(-6, -34, -10);
     const label = t => { $('#mic span').textContent = t; }, face = m => $('#usta').setAttribute('d', MOUTH[m]);
-    const next = () => { micOffSoft(); if (L.rand || i + 1 < L.items.length) { i = L.rand ? rnd(l, i) : i + 1; S.at[l] = i; save(); show(); scrollTo(0, 0); $('#mic').focus({ preventScroll: true }); } else { S.at[l] = 'end'; save(); V.last = l; location.hash = 'pristani'; } };
+    const next = () => { micOffSoft(); hush(); if (L.rand || i + 1 < L.items.length) { i = L.rand ? rnd(l, i) : i + 1; S.at[l] = i; save(); show(); scrollTo(0, 0); $('#mic').focus({ preventScroll: true }); } else { S.at[l] = 'end'; save(); V.last = l; location.hash = 'pristani'; } };
     const micOffSoft = () => { onStep = null; on = false; };
     const finish = (v, n = 0) => {
       micOffSoft(); const dot = $('#mic .live'); if (dot) dot.outerHTML = mic; label('Zkusit znovu'); $('#mic').classList.toggle('cr', v === 'ok'); $('#moje').hidden = !tape.length;
@@ -440,10 +463,18 @@ ${it.hold ? '<div class="hold" aria-hidden="true"><i id="pruh"></i></div>' : ''}
       const F = { ok: [0, 0, 0, 50], r: [-78, -8, -32, 14], z: [78, -8, 32, 86], rz: [4, -40, 180, 14], kratke: [0, -30, 12], nic: [-6, -34, -10] }[v === 'ok' || !n ? v : 'kratke'];
       pos(...F.slice(0, 3)); needle('#n1', F[3] ?? null, F[3] ? 1 : 0); needle('#n2', 86, v === 'rz' ? 1 : 0);
     };
-    $('#dal').onclick = next; $('#moje').onclick = replay; $('#vzor').onclick = () => { if (on) return; say(it.t); };
+    $('#dal').onclick = next; $('#moje').onclick = () => { hush(); replay(); }; 
+    $('#vzor').onclick = e => {
+      if (on) return; const b = e.currentTarget; micOff(); if (playing) try { playing.stop(); } catch {} // se zapnutým mikrofonem mobily zvuk ztlumí
+      say(it.t, () => { b.textContent = 'Poslechnout vzor'; }, why => {
+        $('#head').textContent = why === 'hlas' ? 'Chybí tu český hlas' : 'Vzor se nepřehrál';
+        $('#tip').textContent = why === 'hlas' ? 'Na počítači otevři apku v Microsoft Edge. Na mobilu přidej češtinu v nastavení převodu textu na řeč.' : 'Zkontroluj zvuk a zkus to znovu, případně v jiném prohlížeči.';
+      });
+      if (sayEnd) b.textContent = 'Přehrávám…';
+    };
     $('#mic').onclick = async () => {
       if (on) return finish(...result());
-      if (TTS) TTS.cancel(); if (playing) try { playing.stop(); } catch {}
+      hush(); if (playing) try { playing.stop(); } catch {}
       on = true; $('#mic').className = 'big'; $('#mic').style.flex = ''; $('#dal').className = 'link'; $('#moje').hidden = true; label('Zapínám mikrofon');
       steps = []; let quiet = 0, held = 0, spoke = false;
       const lim = it.long ? 1000 : it.hold ? 600 : 300, wait = it.long ? 75 : 35;
@@ -468,7 +499,7 @@ ${it.hold ? '<div class="hold" aria-hidden="true"><i id="pruh"></i></div>' : ''}
 }
 const sky = (n, seed, w, h) => { let s = seed * 7919, o = ''; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < n; i++) o += `<circle cx="${(r() * w).toFixed(1)}" cy="${(r() * h).toFixed(1)}" r="${[1, 1, 1.4, 2][r() * 4 | 0]}" fill="${r() > .3 ? CR : PI}" opacity="${(.4 + r() * .5).toFixed(2)}"/>`; return o; };
 const paintSky = () => { $('#sky').innerHTML = sky(Math.round(innerWidth * innerHeight / 6500), 3, innerWidth, innerHeight); };
-const route = () => { micOff(); if (TTS) TTS.cancel(); const h = location.hash.slice(1); const g = h.replace('-ladit', ''); LESSONS[g] && (g !== h || !LESSONS[g].pick) ? lesson(g) : (V[h] && h !== 'last' ? V[h] : V.uvod)(); scrollTo(0, 0); };
+const route = () => { micOff(); hush(); const h = location.hash.slice(1); const g = h.replace('-ladit', ''); LESSONS[g] && (g !== h || !LESSONS[g].pick) ? lesson(g) : (V[h] && h !== 'last' ? V[h] : V.uvod)(); scrollTo(0, 0); };
 addEventListener('hashchange', route); addEventListener('resize', paintSky);
 document.addEventListener('visibilitychange', () => { if (document.hidden && (stream || onStep)) route(); });
 paintSky(); route();

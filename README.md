@@ -29,7 +29,7 @@ Co je dobré vědět:
 
 ## Soukromí
 
-Zvuk se zpracovává jen v prohlížeči, nikam se neposílá ani neukládá. Pokrok zůstává v prohlížeči na tvém zařízení. Písma se načítají z Google Fonts. „Poslechnout vzor“ používá český hlas zařízení nebo prohlížeče a některé prohlížeče na to posílají text slova své online službě.
+Zvuk se zpracovává jen v prohlížeči, nikam se neposílá ani neukládá. Pokrok zůstává v prohlížeči na tvém zařízení. Písma se načítají z Google Fonts. „Poslechnout vzor“ používá český hlas zařízení nebo prohlížeče a některé prohlížeče na to posílají text slova své online službě. Když český hlas chybí, apka to napíše. Na počítači ho má třeba Microsoft Edge.
 
 ## Úpravy
 

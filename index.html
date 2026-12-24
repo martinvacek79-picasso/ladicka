@@ -468,7 +468,7 @@ ${it.hold ? '<div class="hold" aria-hidden="true"><i id="pruh"></i></div>' : ''}
       if (on) return; const b = e.currentTarget; micOff(); if (playing) try { playing.stop(); } catch {} // se zapnutým mikrofonem mobily zvuk ztlumí
       say(it.t, () => { b.textContent = 'Poslechnout vzor'; }, why => {
         $('#head').textContent = why === 'hlas' ? 'Chybí tu český hlas' : 'Vzor se nepřehrál';
-        $('#tip').textContent = why === 'hlas' ? 'Na počítači otevři apku v Microsoft Edge. Na mobilu přidej češtinu v nastavení převodu textu na řeč.' : 'Zkontroluj zvuk a zkus to znovu, případně v jiném prohlížeči.';
+        $('#tip').textContent = why === 'hlas' ? 'Zkus apku na mobilu nebo ve Windows v Microsoft Edge. Raspberry Pi a jiný Linux ho většinou nemají.' : 'Zkontroluj zvuk a zkus to znovu, případně v jiném prohlížeči.';
       });
       if (sayEnd) b.textContent = 'Přehrávám…';
     };

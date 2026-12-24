@@ -1,0 +1,10 @@
+{
+  "name": "Ladička na Ř",
+  "short_name": "Ladička Ř",
+  "lang": "cs",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f3240",
+  "theme_color": "#0f3240",
+  "icons": [{ "src": "ikona.png", "sizes": "512x512", "type": "image/png" }]
+}
